@@ -90,3 +90,18 @@ const locations = [
 export function getLocations(_req: Request, res: Response) {
   res.json(locations);
 }
+export function getLocationBySlug(req: Request, res: Response) {
+  const { slug } = req.params;
+
+  const location = locations.find(
+    (location) => location.slug === slug
+  );
+
+  if (!location) {
+    return res.status(404).json({
+      message: "Location not found",
+    });
+  }
+
+  res.json(location);
+}

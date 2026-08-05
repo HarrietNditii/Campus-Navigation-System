@@ -2,8 +2,8 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { handleDemo } from "./routes/demo";
-import { getLocations } from "./routes/locations";
 
+import { getLocations, getLocationBySlug } from "./routes/locations";
 export function createServer() {
   const app = express();
 
@@ -20,6 +20,7 @@ export function createServer() {
 
   app.get("/api/demo", handleDemo);
   app.get("/api/locations", getLocations);
+  app.get("/api/locations/:slug", getLocationBySlug);
 
   return app;
 }
