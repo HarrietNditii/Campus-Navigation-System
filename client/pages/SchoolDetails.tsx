@@ -4,8 +4,9 @@ import {
   MapPin,
   Phone,
 } from "lucide-react";
-import { Link, Navigate, useParams } from "react-router-dom";
 
+import { Link, Navigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 const schools = {
   "chandaria-business": {
     name: "Chandaria School of Business",
@@ -100,8 +101,61 @@ const schools = {
 } as const;
 
 export default function SchoolDetails() {
-  const { slug } = useParams<{ slug: keyof typeof schools }>();
-  const school = slug ? schools[slug] : undefined;
+  const { slug } = useParams<{ slug: string }>();
+  const [databaseSchool, setDatabaseSchool] = useState<{
+    id: number;
+    name: string;
+    category: string;
+    slug: string;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!slug) {
+      setLoading(false);
+      return;
+    }
+
+    fetch(`/api/locations/${slug}`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("School not found");
+        }
+
+        return response.json();
+      })
+      .then((data) => {
+        if (data.category !== "School") {
+          throw new Error("Location is not a school");
+        }
+
+        setDatabaseSchool(data);
+      })
+      .catch((error) => {
+        console.error("Error fetching school:", error);
+        setDatabaseSchool(null);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <main
+        className="flex min-h-screen items-center justify-center bg-white text-black"
+        style={{ fontFamily: '"Times New Roman", serif' }}
+      >
+        <p className="text-2xl">Loading...</p>
+      </main>
+    );
+  }
+
+  if (!databaseSchool || !slug) {
+    return <Navigate to="/" replace />;
+  }
+
+  const school = schools[slug as keyof typeof schools];
 
   if (!school) {
     return <Navigate to="/" replace />;

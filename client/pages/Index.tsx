@@ -1,5 +1,5 @@
 import { DemoResponse } from "@shared/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -43,22 +43,31 @@ const locationSlugs: Record<string, string> = {
   "Freida Brown": "freida-brown",
   "Athletic Facilities": "athletic-facilities",
 };
-const searchableLocations = [
-  { name: "Chandaria School of Business", category: "School", path: "/schools/chandaria-business" },
-  { name: "School of Science and Technology", category: "School", path: "/schools/science-technology" },
-  { name: "School of Humanities and Social Sciences", category: "School", path: "/schools/humanities-social-sciences" },
-  { name: "School of Communication, Cinematic and Creative Arts", category: "School", path: "/schools/communication-cinematic-creative-arts" },
-  { name: "School of Pharmacy and Health Sciences", category: "School", path: "/schools/pharmacy-health-sciences" },
-  { name: "School of Graduate Studies", category: "School", path: "/schools/graduate-studies" },
-  { name: "Main Cafeteria", category: "Cafeteria", path: "/cafeterias/usiu-main-cafeteria" },
-  { name: "Sironi", category: "Cafeteria", path: "/cafeterias/sironi" },
-  { name: "Paul's Caffe", category: "Cafeteria", path: "/cafeterias/pauls-caffe" },
-  { name: "Caffe Latta", category: "Cafeteria", path: "/cafeterias/caffe-latta" },
-  { name: "Library", category: "Facility", path: "/library" },
-  { name: "Auditorium", category: "Facility", path: "/auditorium" },
-  { name: "Freida Brown", category: "Facility", path: "/freida-brown" },
-  { name: "Athletic Facilities", category: "Facility", path: "/athletic-facilities" },
-];
+type Location = {
+  id: number;
+  name: string;
+  category: string;
+  slug: string;
+};
+
+type SearchableLocation = Location & {
+  path: string;
+};
+
+
+
+
+const getLocationPath = (location: Location) => {
+  if (location.category === "School") {
+    return `/schools/${location.slug}`;
+  }
+
+  if (location.category === "Cafeteria") {
+    return `/cafeterias/${location.slug}`;
+  }
+
+  return `/${location.slug}`;
+};
 const menuGroups = [
   { heading: "Schools", category: "School" },
   { heading: "Cafeterias", category: "Cafeteria" },
@@ -71,10 +80,39 @@ export default function Index() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const [locations, setLocations] = useState<Location[]>([]);
+
+   useEffect(() => {
+    fetch("/api/locations")
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to fetch locations");
+        }
+
+        return response.json();
+      })
+      .then((data: Location[]) => {
+        setLocations(data);
+      })
+      .catch((error) => {
+        console.error("Error fetching locations:", error);
+      });
+  }, []);
+
+  const searchableLocations: SearchableLocation[] = locations.map(
+    (location) => ({
+      ...location,
+      path: getLocationPath(location),
+    }),
+  );
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
+
   const searchResults = searchableLocations.filter((location) =>
     location.name.toLowerCase().includes(normalizedQuery),
   );
+  
 
   return (
     <>
@@ -136,78 +174,93 @@ export default function Index() {
         next visit to USIU
       </p>
       {searchOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="location-search-heading"
-          className="absolute inset-0 z-30 flex items-start justify-center bg-black/75 px-5 pt-24 sm:px-10 sm:pt-32"
-          onClick={() => setSearchOpen(false)}
-        >
-          <div
-            className="w-full max-w-2xl bg-white p-6 text-black shadow-2xl sm:p-10"
-            onClick={(event) => event.stopPropagation()}
-            style={{ fontFamily: '"Times New Roman", serif' }}
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="location-search-heading"
+    className="absolute inset-0 z-30 flex items-start justify-center bg-black/75 px-5 pt-24 sm:px-10 sm:pt-32"
+    onClick={() => setSearchOpen(false)}
+  >
+    <div
+      className="w-full max-w-2xl bg-white p-6 text-black shadow-2xl sm:p-10"
+      onClick={(event) => event.stopPropagation()}
+      style={{ fontFamily: '"Times New Roman", serif' }}
+    >
+      <div className="flex items-start justify-between gap-6">
+        <div>
+          <p className="text-sm uppercase tracking-[0.2em] text-black/60">
+            Campus search
+          </p>
+
+          <h2
+            id="location-search-heading"
+            className="mt-2 text-3xl font-normal sm:text-4xl"
           >
-            <div className="flex items-start justify-between gap-6">
-              <div>
-                <p className="text-sm uppercase tracking-[0.2em] text-black/60">
-                  Campus search
-                </p>
-                <h2 id="location-search-heading" className="mt-2 text-3xl font-normal sm:text-4xl">
-                  Find a location
-                </h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Close search"
-                onClick={() => setSearchOpen(false)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black transition-colors duration-300 hover:bg-black hover:text-white"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-            <label htmlFor="location-search" className="sr-only">
-              Search for a location
-            </label>
-            <input
-              id="location-search"
-              type="search"
-              autoFocus
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search for a location..."
-              className="mt-8 w-full border-b border-black bg-transparent px-0 py-3 text-2xl font-normal outline-none placeholder:text-black/45"
-            />
-            <div className="mt-6 max-h-[45vh] overflow-y-auto">
-              {searchResults.length > 0 ? (
-                <ul className="divide-y divide-black/20">
-                  {searchResults.map((location) => (
-                    <li key={location.path}>
-                      <Link
-                        to={location.path}
-                        onClick={() => setSearchOpen(false)}
-                        className="flex items-center justify-between gap-5 py-4 transition-opacity duration-300 hover:opacity-60"
-                      >
-                        <span className="text-xl">{location.name}</span>
-                        <span className="shrink-0 text-sm uppercase tracking-[0.15em] text-black/55">
-                          {location.category}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="py-4 text-xl">No location found. Try another search.</p>
-              )}
-            </div>
-          </div>
+            Find a location
+          </h2>
         </div>
-      )}
-      <div
-        aria-hidden={!menuOpen}
-        className={`absolute inset-0 z-30 bg-black/65 transition-opacity duration-500 ${menuOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
-        onClick={() => setMenuOpen(false)}
+
+        <button
+          type="button"
+          aria-label="Close search"
+          onClick={() => setSearchOpen(false)}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black transition-colors duration-300 hover:bg-black hover:text-white"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <label htmlFor="location-search" className="sr-only">
+        Search for a location
+      </label>
+
+      <input
+        id="location-search"
+        type="search"
+        autoFocus
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        placeholder="Search for a location..."
+        className="mt-8 w-full border-b border-black bg-transparent px-0 py-3 text-2xl font-normal outline-none placeholder:text-black/45"
       />
+
+      <div className="mt-6 max-h-[45vh] overflow-y-auto">
+        {searchResults.length > 0 ? (
+          <ul className="divide-y divide-black/20">
+            {searchResults.map((location) => (
+              <li key={location.id}>
+                <Link
+                  to={getLocationPath(location)}
+                  onClick={() => setSearchOpen(false)}
+                  className="flex items-center justify-between gap-5 py-4 transition-opacity duration-300 hover:opacity-60"
+                >
+                  <span className="text-xl">{location.name}</span>
+
+                  <span className="shrink-0 text-sm uppercase tracking-[0.15em] text-black/55">
+                    {location.category}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-4 text-xl">
+            No location found. Try another search.
+          </p>
+        )}
+      </div>
+    </div>
+  </div>
+)}
+<div
+  aria-hidden={!menuOpen}
+  className={`absolute inset-0 z-30 bg-black/65 transition-opacity duration-500 ${
+    menuOpen
+      ? "opacity-100"
+      : "pointer-events-none opacity-0"
+  }`}
+  onClick={() => setMenuOpen(false)}
+/>
       <aside
         id="campus-navigation-menu"
         aria-label="Campus navigation menu"
@@ -240,23 +293,29 @@ export default function Index() {
                 {group.heading}
               </h3>
               <ul className="mt-3 divide-y divide-black/20">
-                {searchableLocations
-                  .filter((location) => location.category === group.category)
-                  .map((location) => (
-                    <li key={location.path}>
-                      <Link
-                        to={location.path}
-                        onClick={() => setMenuOpen(false)}
-                        className="group flex items-center justify-between gap-5 py-4 text-xl transition-opacity duration-300 hover:opacity-60"
-                      >
-                        <span>{location.name}</span>
-                        <ArrowRight
-                          className="h-5 w-5 shrink-0 -translate-x-1 opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </li>
-                  ))}
+                {locations
+  .filter((location) => location.category === group.category)
+  .map((location) => (
+    <li key={location.id}>
+      <Link
+        to={
+          location.category === "School"
+            ? `/schools/${location.slug}`
+            : location.category === "Cafeteria"
+              ? `/cafeterias/${location.slug}`
+              : `/${location.slug}`
+        }
+        onClick={() => setMenuOpen(false)}
+        className="group flex items-center justify-between gap-5 py-4 text-xl transition-opacity duration-300 hover:opacity-60"
+      >
+        <span>{location.name}</span>
+        <ArrowRight
+          className="h-5 w-5 shrink-0 -translate-x-1 opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100"
+          aria-hidden="true"
+        />
+      </Link>
+    </li>
+  ))}
               </ul>
             </section>
           ))}
